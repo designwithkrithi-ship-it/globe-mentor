@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mentor Globe — Product & Design</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --product: #00e5b4;
+  --design:  #ff3b7a;
+  --bg:      #070b14;
+  --glass:   rgba(10,16,32,0.82);
+  --border:  rgba(255,255,255,0.08);
+  --text:    #eef0f8;
+  --sub:     rgba(220,225,245,0.5);
+  --card-w:  340px;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  overflow: hidden;
+  width: 100vw; height: 100vh;
+  cursor: default;
+}
+body.hovering { cursor: pointer; }
+
+canvas { display: block; }
+
+/* ── TOP BAR ── */
+#topbar {
+  position: fixed; top: 0; left: 0; right: 0;
+  height: 52px;
+  background: rgba(7,11,20,0.75);
+  backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 24px;
+  z-index: 20;
+}
+#topbar .brand {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 13px; font-weight: 600; letter-spacing: 0.06em;
+}
+#topbar .brand .globe-icon {
+  width: 22px; height: 22px;
+  background: linear-gradient(135deg, var(--product), var(--design));
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px;
+}
+.chips { display: flex; gap: 8px; }
+.chip {
+  display: flex; align-items: center; gap: 6px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--border);
+  border-radius: 20px; padding: 4px 11px;
+  font-size: 11px; font-weight: 500; color: var(--sub);
+}
+.chip .dot { width: 7px; height: 7px; border-radius: 50%; }
+.chip .dot.p { background: var(--product); box-shadow: 0 0 5px var(--product); }
+.chip .dot.d { background: var(--design);  box-shadow: 0 0 5px var(--design); }
+
+/* ── LEGEND ── */
+#legend {
+  position: fixed; bottom: 24px; left: 24px;
+  display: flex; flex-direction: column; gap: 6px;
+  z-index: 20; pointer-events: none;
+}
+.leg-row {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+  font-weight: 600; color: var(--sub);
+}
+.leg-swatch { width: 20px; height: 3px; border-radius: 2px; }
+
+/* ── TOOLTIP ── */
+#tooltip {
+  position: fixed; pointer-events: none;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 8px; padding: 9px 13px;
+  font-size: 12px; font-weight: 500;
+  backdrop-filter: blur(16px);
+  white-space: nowrap; opacity: 0;
+  transition: opacity 0.15s; z-index: 30;
+  transform: translate(-50%, calc(-100% - 12px));
+  overflow: hidden;
+}
+#tooltip.show { opacity: 1; }
+#tooltip .tt-bar {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  width: 3px;
+}
+#tooltip .tt-name { color: var(--text); margin-bottom: 2px; padding-left: 4px; }
+#tooltip .tt-role { color: var(--sub); font-size: 11px; font-weight: 400; padding-left: 4px; }
+
+/* ── DETAIL CARD ── */
+#detail {
+  position: fixed; top: 52px; right: 0; bottom: 0;
+  width: var(--card-w);
+  background: var(--glass);
+  backdrop-filter: blur(28px);
+  border-left: 1px solid var(--border);
+  z-index: 20;
+  transform: translateX(100%);
+  transition: transform 0.35s cubic-bezier(0.4,0,0.2,1);
+  overflow-y: auto;
+}
+#detail::-webkit-scrollbar { width: 4px; }
+#detail::-webkit-scrollbar-track { background: transparent; }
+#detail::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.07); border-radius: 4px; }
+#detail.open { transform: translateX(0); }
+
+.detail-header {
+  padding: 28px 24px 0;
+  display: flex; justify-content: space-between; align-items: flex-start;
+}
+#close-btn {
+  width: 30px; height: 30px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; flex-shrink: 0; margin-top: 2px;
+  font-size: 14px; color: var(--sub);
+  transition: background 0.15s, color 0.15s;
+  user-select: none;
+}
+#close-btn:hover { background: rgba(255,255,255,0.12); color: var(--text); }
+
+.avatar-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+
+.avatar {
+  width: 64px; height: 64px; border-radius: 18px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; font-weight: 600; letter-spacing: -0.03em;
+  position: relative;
+}
+.avatar::after {
+  content: '';
+  position: absolute; inset: -2px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--acc-a), var(--acc-b));
+  z-index: -1;
+}
+.avatar-inner {
+  width: 64px; height: 64px; border-radius: 18px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; font-weight: 600;
+  position: relative; z-index: 1;
+}
+
+.type-badge {
+  font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase;
+  font-weight: 700; padding: 3px 9px; border-radius: 20px; display: inline-block;
+}
+.type-badge.product { background: rgba(0,229,180,0.1); color: var(--product); border: 1px solid rgba(0,229,180,0.25); }
+.type-badge.design  { background: rgba(255,59,122,0.1);  color: var(--design);  border: 1px solid rgba(255,59,122,0.25); }
+
+.detail-body { padding: 16px 24px 36px; }
+.mentor-name { font-size: 20px; font-weight: 600; line-height: 1.2; margin-bottom: 3px; }
+.mentor-role { font-size: 13px; color: var(--sub); margin-bottom: 20px; }
+
+.divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+.info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 4px; }
+.info-cell { display: flex; flex-direction: column; gap: 3px; }
+.info-label { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sub); font-weight: 600; }
+.info-val { font-size: 13px; font-weight: 500; font-family: 'DM Mono', monospace; }
+.info-val.star { color: #ffc850; }
+
+.section-title { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sub); font-weight: 600; margin-bottom: 10px; }
+
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+.tag {
+  font-size: 11px; font-weight: 500; padding: 4px 10px; border-radius: 20px;
+  background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--sub);
+}
+
+.bio { font-size: 13px; line-height: 1.65; color: rgba(220,225,245,0.7); margin-bottom: 20px; }
+
+.avail-row {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; font-weight: 500; margin-bottom: 16px;
+}
+.avail-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: #22c55e;
+  box-shadow: 0 0 6px #22c55e; animation: blink 2s ease-in-out infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.35} }
+
+.book-btn {
+  width: 100%; padding: 13px; border-radius: 12px; border: none;
+  font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: opacity 0.15s, transform 0.1s; letter-spacing: 0.02em;
+}
+.book-btn:hover { opacity: 0.88; transform: translateY(-1px); }
+.book-btn:active { transform: translateY(0); }
+.book-btn.product { background: linear-gradient(135deg, #00e5b4, #00b4d8); color: #022c20; }
+.book-btn.design  { background: linear-gradient(135deg, #ff3b7a, #c026d3); color: #fff; }
+
+/* ── STAT PILLS ── */
+#statbar {
+  position: fixed; bottom: 24px; right: 24px;
+  display: flex; gap: 6px; z-index: 20; pointer-events: none;
+}
+.stat-pill {
+  background: var(--glass); border: 1px solid var(--border);
+  border-radius: 20px; padding: 6px 14px;
+  font-family: 'DM Mono', monospace; font-size: 11px; color: var(--sub);
+  backdrop-filter: blur(16px);
+}
+
+/* ── HINT ── */
+#hint {
+  position: fixed; bottom: 62px; left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+  color: rgba(255,255,255,0.18); pointer-events: none; z-index: 20;
+  animation: hfade 5s ease forwards;
+}
+@keyframes hfade { 0%{opacity:0} 15%{opacity:1} 75%{opacity:1} 100%{opacity:0} }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div class="brand">
+    <div class="globe-icon">🌐</div>
+    Global Mentor Network
+  </div>
+  <div class="chips">
+    <div class="chip"><span class="dot p"></span><span id="pc">0</span>&nbsp;Product</div>
+    <div class="chip"><span class="dot d"></span><span id="dc">0</span>&nbsp;Design</div>
+  </div>
+</div>
+
+<div id="legend">
+  <div class="leg-row"><div class="leg-swatch" style="background:var(--product)"></div>Product</div>
+  <div class="leg-row"><div class="leg-swatch" style="background:var(--design)"></div>Design</div>
+</div>
+
+<div id="tooltip">
+  <div class="tt-bar" id="tt-bar"></div>
+  <div class="tt-name" id="tt-name"></div>
+  <div class="tt-role" id="tt-role"></div>
+</div>
+
+<div id="detail">
+  <div class="detail-header">
+    <div class="avatar-wrap">
+      <div class="avatar" id="d-avatar-wrap" style="background:linear-gradient(135deg,#00e5b4,#00b4d8)">
+        <div class="avatar-inner" id="d-avatar" style="background:#040e1a;color:#00e5b4">AB</div>
+      </div>
+      <span class="type-badge product" id="d-badge">Product</span>
+    </div>
+    <div id="close-btn" onclick="closeDetail()">✕</div>
+  </div>
+  <div class="detail-body">
+    <div class="mentor-name" id="d-name">—</div>
+    <div class="mentor-role" id="d-role">—</div>
+    <div class="info-grid">
+      <div class="info-cell"><div class="info-label">Location</div><div class="info-val" id="d-loc">—</div></div>
+      <div class="info-cell"><div class="info-label">Company</div><div class="info-val" id="d-co">—</div></div>
+      <div class="info-cell"><div class="info-label">Sessions</div><div class="info-val" id="d-sess">—</div></div>
+      <div class="info-cell"><div class="info-label">Rating</div><div class="info-val star" id="d-rat">—</div></div>
+    </div>
+    <div class="divider"></div>
+    <div class="section-title">Specialties</div>
+    <div class="tags" id="d-tags"></div>
+    <div class="section-title">About</div>
+    <div class="bio" id="d-bio">—</div>
+    <div class="avail-row">
+      <div class="avail-dot"></div>
+      <span>Available for new mentees</span>
+    </div>
+    <button class="book-btn product" id="d-book">Book a Session →</button>
+  </div>
+</div>
+
+<div id="statbar">
+  <div class="stat-pill" id="s-total">— mentors</div>
+  <div class="stat-pill" id="s-regions">— countries</div>
+</div>
+
+<div id="hint">scroll to zoom · drag to rotate · click a dot to open profile</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ── DATA: 1000+ MENTORS (procedurally generated) ─────────────────────────────
+const CITY_POOLS = [
+  // North America
+  {city:"New York",       country:"USA",          lat:40.71,  lng:-74.01, weight:8},
+  {city:"San Francisco",  country:"USA",          lat:37.77,  lng:-122.41,weight:8},
+  {city:"Los Angeles",    country:"USA",          lat:34.05,  lng:-118.24,weight:6},
+  {city:"Chicago",        country:"USA",          lat:41.88,  lng:-87.63, weight:5},
+  {city:"Seattle",        country:"USA",          lat:47.61,  lng:-122.33,weight:5},
+  {city:"Austin",         country:"USA",          lat:30.27,  lng:-97.74, weight:4},
+  {city:"Boston",         country:"USA",          lat:42.36,  lng:-71.06, weight:4},
+  {city:"Toronto",        country:"Canada",       lat:43.65,  lng:-79.38, weight:5},
+  {city:"Vancouver",      country:"Canada",       lat:49.28,  lng:-123.12,weight:3},
+  {city:"Mexico City",    country:"Mexico",       lat:19.43,  lng:-99.13, weight:4},
+  // South America
+  {city:"São Paulo",      country:"Brazil",       lat:-23.55, lng:-46.63, weight:5},
+  {city:"Buenos Aires",   country:"Argentina",    lat:-34.60, lng:-58.38, weight:3},
+  {city:"Bogotá",         country:"Colombia",     lat:4.71,   lng:-74.07, weight:3},
+  {city:"Lima",           country:"Peru",         lat:-12.05, lng:-77.04, weight:2},
+  {city:"Santiago",       country:"Chile",        lat:-33.46, lng:-70.65, weight:2},
+  // Europe
+  {city:"London",         country:"UK",           lat:51.51,  lng:-0.12,  weight:9},
+  {city:"Berlin",         country:"Germany",      lat:52.52,  lng:13.41,  weight:7},
+  {city:"Amsterdam",      country:"Netherlands",  lat:52.37,  lng:4.89,   weight:6},
+  {city:"Paris",          country:"France",       lat:48.86,  lng:2.35,   weight:6},
+  {city:"Stockholm",      country:"Sweden",       lat:59.33,  lng:18.07,  weight:5},
+  {city:"Barcelona",      country:"Spain",        lat:41.39,  lng:2.15,   weight:4},
+  {city:"Lisbon",         country:"Portugal",     lat:38.72,  lng:-9.14,  weight:3},
+  {city:"Dublin",         country:"Ireland",      lat:53.33,  lng:-6.25,  weight:3},
+  {city:"Zurich",         country:"Switzerland",  lat:47.38,  lng:8.54,   weight:3},
+  {city:"Warsaw",         country:"Poland",       lat:52.23,  lng:21.01,  weight:3},
+  {city:"Milan",          country:"Italy",        lat:45.47,  lng:9.19,   weight:3},
+  {city:"Copenhagen",     country:"Denmark",      lat:55.68,  lng:12.57,  weight:3},
+  {city:"Helsinki",       country:"Finland",      lat:60.17,  lng:24.94,  weight:2},
+  {city:"Oslo",           country:"Norway",       lat:59.91,  lng:10.75,  weight:2},
+  {city:"Vienna",         country:"Austria",      lat:48.21,  lng:16.37,  weight:2},
+  {city:"Prague",         country:"Czech Rep.",   lat:50.08,  lng:14.44,  weight:2},
+  {city:"Budapest",       country:"Hungary",      lat:47.50,  lng:19.04,  weight:2},
+  {city:"Athens",         country:"Greece",       lat:37.97,  lng:23.73,  weight:2},
+  // Africa
+  {city:"Lagos",          country:"Nigeria",      lat:6.50,   lng:3.40,   weight:4},
+  {city:"Nairobi",        country:"Kenya",        lat:-1.29,  lng:36.82,  weight:3},
+  {city:"Cairo",          country:"Egypt",        lat:30.04,  lng:31.24,  weight:3},
+  {city:"Accra",          country:"Ghana",        lat:5.55,   lng:-0.21,  weight:2},
+  {city:"Cape Town",      country:"South Africa", lat:-33.92, lng:18.42,  weight:3},
+  {city:"Johannesburg",   country:"South Africa", lat:-26.20, lng:28.04,  weight:2},
+  {city:"Kigali",         country:"Rwanda",       lat:-1.94,  lng:30.06,  weight:2},
+  {city:"Addis Ababa",    country:"Ethiopia",     lat:9.03,   lng:38.74,  weight:2},
+  {city:"Dakar",          country:"Senegal",      lat:14.72,  lng:-17.47, weight:2},
+  // Middle East
+  {city:"Dubai",          country:"UAE",          lat:25.20,  lng:55.27,  weight:4},
+  {city:"Tel Aviv",       country:"Israel",       lat:32.08,  lng:34.78,  weight:4},
+  {city:"Riyadh",         country:"Saudi Arabia", lat:24.69,  lng:46.72,  weight:3},
+  {city:"Istanbul",       country:"Turkey",       lat:41.01,  lng:28.95,  weight:3},
+  {city:"Amman",          country:"Jordan",       lat:31.96,  lng:35.95,  weight:2},
+  // South Asia
+  {city:"Bangalore",      country:"India",        lat:12.97,  lng:77.59,  weight:9},
+  {city:"Mumbai",         country:"India",        lat:19.08,  lng:72.88,  weight:7},
+  {city:"Delhi",          country:"India",        lat:28.61,  lng:77.21,  weight:6},
+  {city:"Hyderabad",      country:"India",        lat:17.39,  lng:78.49,  weight:5},
+  {city:"Pune",           country:"India",        lat:18.52,  lng:73.86,  weight:4},
+  {city:"Chennai",        country:"India",        lat:13.08,  lng:80.27,  weight:4},
+  {city:"Kolkata",        country:"India",        lat:22.57,  lng:88.36,  weight:3},
+  {city:"Karachi",        country:"Pakistan",     lat:24.86,  lng:67.01,  weight:3},
+  {city:"Dhaka",          country:"Bangladesh",   lat:23.81,  lng:90.41,  weight:2},
+  {city:"Colombo",        country:"Sri Lanka",    lat:6.93,   lng:79.85,  weight:2},
+  // East / SE Asia
+  {city:"Tokyo",          country:"Japan",        lat:35.69,  lng:139.69, weight:7},
+  {city:"Osaka",          country:"Japan",        lat:34.69,  lng:135.50, weight:4},
+  {city:"Seoul",          country:"South Korea",  lat:37.57,  lng:127.00, weight:6},
+  {city:"Busan",          country:"South Korea",  lat:35.18,  lng:129.08, weight:3},
+  {city:"Beijing",        country:"China",        lat:39.91,  lng:116.39, weight:5},
+  {city:"Shanghai",       country:"China",        lat:31.23,  lng:121.47, weight:5},
+  {city:"Shenzhen",       country:"China",        lat:22.54,  lng:114.06, weight:4},
+  {city:"Singapore",      country:"Singapore",    lat:1.35,   lng:103.82, weight:6},
+  {city:"Kuala Lumpur",   country:"Malaysia",     lat:3.14,   lng:101.69, weight:4},
+  {city:"Jakarta",        country:"Indonesia",    lat:-6.21,  lng:106.85, weight:4},
+  {city:"Bangkok",        country:"Thailand",     lat:13.75,  lng:100.52, weight:3},
+  {city:"Ho Chi Minh",    country:"Vietnam",      lat:10.82,  lng:106.63, weight:3},
+  {city:"Manila",         country:"Philippines",  lat:14.60,  lng:120.98, weight:3},
+  {city:"Taipei",         country:"Taiwan",       lat:25.05,  lng:121.56, weight:3},
+  // Oceania
+  {city:"Sydney",         country:"Australia",    lat:-33.87, lng:151.21, weight:4},
+  {city:"Melbourne",      country:"Australia",    lat:-37.81, lng:144.96, weight:3},
+  {city:"Auckland",       country:"New Zealand",  lat:-36.87, lng:174.77, weight:2},
+];
+
+// Build weighted pool
+const WEIGHTED_CITIES = [];
+CITY_POOLS.forEach(c => { for(let i=0;i<c.weight;i++) WEIGHTED_CITIES.push(c); });
+
+const PRODUCT_FIRST = ["Aisha","Ravi","Elena","Marcus","Yuki","Sofia","James","Priya","Omar","Lin","Ingrid","Seo-Yeon","Mei","Carlos","Amara","Hannah","Kwame","Fatima","Nadia","Hamid","Ana","David","Lucas","Emma","Noah","Olivia","Liam","Ava","Benjamin","Isabella","Ethan","Mia","Alexander","Charlotte","Michael","Amelia","Daniel","Harper","Henry","Evelyn","Sebastian","Abigail","Jack","Emily","Owen","Elizabeth","Samuel","Aria","Logan","Sofia","Lucas","Camila","Mason","Luna","Mateo","Chloe","Elijah","Penelope","Aiden","Layla","Grayson","Riley","Jayden","Zoey","Julian","Nora","Ryan","Lily","Aaron","Eleanor","Isaiah","Hannah","Caleb","Lillian","Luke","Addison","Andrew","Aubrey","Dylan","Ellie","Nathan","Stella","Gabriel","Natalie","Wyatt","Zoe","Joshua","Leah","Brayden","Hazel","Adam","Violet","Asher","Aurora","Christian","Savannah","Christopher","Audrey","Dominic","Brooklyn","Hunter","Bella","Jonathan","Claire","Ezra","Skylar","Isaiah","Lucy","Kai","Paisley","Leo","Everly","Felix","Anna","Declan","Caroline","Nolan","Genesis","Colin","Aaliyah","Sawyer","Kennedy","Gavin","Kinsley","Austin","Allison","Connor","Gabriella","Jordan","Samantha","Nicholas","Peyton","Brody","Alexis","Adrian","Ariana","Cooper","Taylor","Kevin","Naomi","Tyler","Kayla","Zachary","Maya","Evan","Mackenzie","Parker","Sadie","Chase","Elena","Brandon","Nevaeh","Landon","Whitney","Josiah","Jocelyn","Justin","Jasmine","Jeremiah","Brooke","Micah","Destiny","Hudson","Autumn","Xavier","Morgan","Easton","Sydney","Grayson","Piper"];
+
+const DESIGN_FIRST = ["Tobias","Chloe","Raj","Naomi","Luca","Zanele","Tyler","Isabella","Alex","Mia","Oliver","Jin-ho","Amara","Nadia","Kenji","Saoirse","Mateus","Layla","Finn","Zara","Wei","Astrid","Kofi","Lucía","Hamid","Fatou","Santiago","Elif","Kwabena","Hana","Rohan","Simone","Diego","Fiona","Arjun","Petra","Dmitri","Ximena","Emre","Sita","Ólafur","Aiko","Tariq","Niamh","Akira","Ingrid","Chidi","Amara","Pascal","Yuki","Nizhoni","Enrique","Siobhan","Kemal","Priyanka","Björn","Amina","Matteo","Ayasha","Giorgio","Rashida","Erik","Miriam","Thabo","Leila","Andrei","Pilar","Kazuki","Anika","Tendai","Céline","Vikram","Femi","Takeshi","Alana","Emeka","Maja","Suresh","Nneka","Klaus","Yewande","Rafael","Suki","Kweku","Klaudia","Yusuf","Alyona","Tunde","Frida","Moana","Ivan","Yemi","Greta","Onyeka","Kirra","Bashir","Linh","Jabari","Saoirse","Olumide","Astrid","Tolu","Valentina","Ife","Sigrid","Chukwuemeka","Fernanda","Adeola","Oksana","Tochukwu","Beatriz"];
+
+const LAST_NAMES = ["Kim","Patel","Chen","García","Müller","Okafor","Tanaka","Kowalski","Larsson","Hassan","Fernandez","Volkov","Laurent","Osei","Iyer","Park","Santos","Watanabe","Ferretti","Mokoena","Johnson","Williams","Jones","Brown","Davis","Martinez","Wilson","Anderson","Taylor","Thomas","Jackson","White","Harris","Martin","Thompson","Moore","Robinson","Walker","Lewis","Allen","Young","Scott","Green","Adams","Baker","Nelson","Hill","Carter","Mitchell","Roberts","Turner","Phillips","Campbell","Parker","Evans","Edwards","Collins","Stewart","Morris","Murphy","Rivera","Cook","Rogers","Morgan","Peterson","Cooper","Reed","Bailey","Bell","Gomez","Kelly","Howard","Ward","Cox","Diaz","Richardson","Wood","Watson","Brooks","Bennett","Gray","James","Reyes","Hughes","Price","Myers","Long","Foster","Sanders","Ross","Morales","Powell","Sullivan","Russell","Ortiz","Jenkins","Nguyen","Warren","Ramirez","Fisher","Ellis","Harrison","Ford","Mendoza","Guerrero","Ruiz","Shah","Jain","Kumar","Agarwal","Gupta","Reddy","Nair","Sharma","Rao","Mehta","Singh","Chaudhari","Verma","Pillai","Chatterjee","Bose","Dubey","Mishra","Tiwari","Sinha","Pillai","Nwosu","Adeyemi","Okonkwo","Eze","Ogundele","Abiodun","Bakare","Chukwu","Obi","Nnamdi","Owusu","Asante","Mensah","Adjei","Ofori","Antwi","Opoku","Appiah","Acheampong","Yeboah","Dlamini","Zulu","Ndlovu","Khumalo","Nkosi","Mthembu","Molefe","Sithole","Mahlangu"];
+
+const PRODUCT_ROLES = ["Product Manager","Sr. Product Manager","Lead PM","Principal PM","Product Director","VP Product","Head of Product","Group PM","CPO","Staff PM","Associate PM","Product Lead","Director of Product","Product Strategist","Growth PM","Platform PM","Technical PM"];
+const DESIGN_ROLES  = ["Product Designer","Sr. Product Designer","UX Designer","UI Designer","Design Lead","Principal Designer","Head of Design","Design Director","VP Design","UX Researcher","Motion Designer","Interaction Designer","Brand Designer","Design Manager","Visual Designer","Creative Director","Staff Designer"];
+
+const PRODUCT_COMPANIES = ["Stripe","Shopify","Razorpay","Flutterwave","Nubank","N26","Monzo","Revolut","Paytm","Grab","Sea Group","Gojek","OYO","CRED","Meesho","Zepto","Swiggy","Zomato","PhonePe","Groww","Zerodha","Postman","Freshworks","Zoho","BrowserStack","Chargebee","Hasura","Slintel","Salesforce","HubSpot","Notion","Figma","Linear","Vercel","Netlify","Supabase","PlanetScale","Railway","Render","Fly.io","Contentful","Sanity","Storyblok","Prismic","Cloudflare","Fastly","Akamai","Twilio","SendGrid","Segment","Amplitude","Mixpanel","FullStory","Heap","LogRocket","DataDog","Sentry","PagerDuty","Okta","Auth0","Snyk","GitLab","GitHub","Atlassian","Slack","Zoom","Loom","Calendly","Typeform","Airtable","Monday","Asana","ClickUp","Basecamp","Miro","Whimsical","Lucidchart","Canva","Adobe","InVision","Marvel","Protopie","Framer","Webflow","Squarespace","Wix","Carrd","Bubble","Glide","Adalo","Retool","Appsmith","Tooljet","Budibase","OutSystems","Mendix","ServiceNow","Workday","SAP","Oracle","Twilio Segment","Braze","Klaviyo","Iterable","Customer.io","Intercom","Zendesk","Freshdesk","Helpscout","Gorgias","Kustomer","Front","Missive"];
+
+const DESIGN_COMPANIES = ["Figma","Canva","InVision","Adobe","Sketch","Zeplin","Abstract","Marvel","Protopie","Framer","Webflow","Dribbble","Behance","Awwwards","Fantasy","Work & Co","IDEO","Frog","Designit","Continuum","ustwo","Fjord","Huge","R/GA","SapientNitro","AKQA","Wieden+Kennedy","Ogilvy","Leo Burnett","McCann","BBH","Droga5","72andSunny","Goodby","W+K","Spotify","Airbnb","Uber","Lyft","Pinterest","Instagram","Facebook","Twitter","TikTok","Snap","Discord","Reddit","Twitch","YouTube","Netflix","Disney+","HBO Max","Apple","Google","Microsoft","Amazon","Meta","Shopify","Stripe","Brex","Plaid","Robinhood","Coinbase","OpenSea","Dapper","Niantic","Epic Games","Riot Games","EA","Ubisoft","Nintendo","Sony","PlayStation","Xbox","Steam","Unity","Unreal","Blizzard","Activision","2K","Bethesda","CD Projekt","Rockstar","Bungie","343 Industries","Insomniac","Naughty Dog","Santa Monica","Guerrilla","Media Molecule","Rare","Playground","Turn 10","Respawn","BioWare","Obsidian","InXile","Double Fine","Klei","Supergiant"];
+
+const PRODUCT_TAGS_POOL = ["Growth","Fintech","B2B SaaS","Mobile","APIs","Marketplace","Platform","Roadmapping","OKRs","Agile","Data","Analytics","Payments","Developer Tools","AI/ML","0→1","Scaling","Strategy","GTM","Pricing","Enterprise","Consumer","E-commerce","Subscription","Freemium","PLG","Community","Network Effects","Virality","Retention","Onboarding","Activation","Monetisation","Internationalisation","Localisation","Accessibility","Privacy","Security","Infrastructure","DevOps","Cloud","SaaS","PaaS","Crypto","Web3","AR/VR","IoT","Hardware","B2C","B2B2C","Logistics","Healthcare","EdTech","PropTech","CleanTech","LegalTech","HRTech","MarTech","AdTech","InsurTech","Mobility","Food Tech","Travel Tech","Social","Messaging","Video","Audio","Gaming","Content","Media","News","Publishing","Fashion","Retail","CPG","Manufacturing","Supply Chain"];
+
+const DESIGN_TAGS_POOL = ["Design Systems","UX Research","Interaction Design","Visual Design","Motion Design","Brand Identity","Typography","Illustration","3D Design","AR/VR","Game UX","Accessibility","Inclusive Design","Service Design","Design Strategy","Design Ops","Prototyping","User Testing","Information Architecture","Content Design","Voice UI","Design Thinking","Figma","Sketch","After Effects","Cinema 4D","Blender","Webflow","Framer","React","Design Tokens","Component Libraries","Dark Mode","Responsive Design","Mobile-first","Cross-platform","Design Leadership","Critique","Mentorship","Design Culture","Portfolio Reviews","Case Studies","Narrative Design","Emotional Design","Persuasion","Conversion","E-commerce UX","SaaS UX","Enterprise UX","Consumer UX","Luxury UX","Emerging Markets","Low Bandwidth","Multilingual","RTL Design","Illustration","Icon Design","Logo Design","Colour Theory","Grid Systems","Layout","Hierarchy","Gestalt","Cognitive Load","Mental Models","Jobs to be Done","Lean UX","Agile Design","Design Sprints","Double Diamond","Jobs Stories","Outcome-driven","Hypothesis-driven","Data-informed","Qual Research","Quant Research","Diary Studies","Card Sorting","Tree Testing","A/B Testing","Eye Tracking","Usability Testing"];
+
+const BIO_TEMPLATES = [
+  (m,type) => `${m.sessions}+ sessions completed and counting. Specialises in ${m.tags[0]} and ${m.tags[1]} — helping ${type === 'product' ? 'PMs' : 'designers'} navigate ambiguity and build with confidence.`,
+  (m,type) => `Based in ${m.city}, working at ${m.company}. Passionate about ${m.tags[0]} and scaling ${type === 'product' ? 'product thinking' : 'design craft'} across distributed teams.`,
+  (m,type) => `${type === 'product' ? 'Product' : 'Design'} lead with deep expertise in ${m.tags[0]} and ${m.tags[1]}. Rated ${m.rating} by mentees for actionable, no-fluff sessions.`,
+  (m,type) => `Built ${type === 'product' ? 'products' : 'design systems'} used by millions at ${m.company}. Loves coaching early-career ${type === 'product' ? 'PMs' : 'designers'} on ${m.tags[0]} and career growth.`,
+  (m,type) => `${m.sessions} sessions delivered. Expert in ${m.tags[0]}, ${m.tags[1]}, and ${m.tags[2]}. Known for straightforward feedback and strategic frameworks that actually ship.`,
+];
+
+function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function pickN(arr, n) {
+  const copy = [...arr]; const result = [];
+  for(let i=0;i<n&&copy.length;i++){
+    const idx = Math.floor(Math.random()*copy.length);
+    result.push(copy.splice(idx,1)[0]);
+  }
+  return result;
+}
+
+// Seeded random for reproducibility
+let seed = 42;
+function seededRand() {
+  seed = (seed * 1664525 + 1013904223) & 0xffffffff;
+  return (seed >>> 0) / 0xffffffff;
+}
+function srPickRandom(arr) { return arr[Math.floor(seededRand() * arr.length)]; }
+function srPickN(arr, n) {
+  // deterministic pick without mutation
+  const result = [];
+  const used = new Set();
+  let attempts = 0;
+  while(result.length < n && attempts < arr.length * 2) {
+    const idx = Math.floor(seededRand() * arr.length);
+    if (!used.has(idx)) { used.add(idx); result.push(arr[idx]); }
+    attempts++;
+  }
+  return result;
+}
+
+function generateMentor(type, idx) {
+  const loc    = srPickRandom(WEIGHTED_CITIES);
+  const first  = type === 'product' ? srPickRandom(PRODUCT_FIRST) : srPickRandom(DESIGN_FIRST);
+  const last   = srPickRandom(LAST_NAMES);
+  const role   = type === 'product' ? srPickRandom(PRODUCT_ROLES) : srPickRandom(DESIGN_ROLES);
+  const company= type === 'product' ? srPickRandom(PRODUCT_COMPANIES) : srPickRandom(DESIGN_COMPANIES);
+  const tags   = srPickN(type === 'product' ? PRODUCT_TAGS_POOL : DESIGN_TAGS_POOL, 4);
+  const sessions = 20 + Math.floor(seededRand() * 380);
+  const rating = (4.5 + seededRand() * 0.49).toFixed(2);
+  // tiny lat/lng jitter so mentors in same city don't stack exactly
+  const jitter = () => (seededRand() - 0.5) * 1.2;
+  const m = {
+    name: first + " " + last, role, type,
+    city: loc.city, country: loc.country,
+    lat: loc.lat + jitter(), lng: loc.lng + jitter(),
+    company, sessions, rating: rating, tags,
+    bio: ""
+  };
+  const bioFn = BIO_TEMPLATES[Math.floor(seededRand() * BIO_TEMPLATES.length)];
+  m.bio = bioFn(m, type);
+  return m;
+}
+
+const MENTORS = [];
+for(let i=0; i<150; i++) MENTORS.push(generateMentor('product', i));
+for(let i=0; i<150; i++) MENTORS.push(generateMentor('design', i));
+// Shuffle
+for(let i=MENTORS.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [MENTORS[i],MENTORS[j]]=[MENTORS[j],MENTORS[i]];
+}
+
+// Counts
+const pCount = MENTORS.filter(m=>m.type==="product").length;
+const dCount = MENTORS.filter(m=>m.type==="design").length;
+document.getElementById("pc").textContent = pCount;
+document.getElementById("dc").textContent = dCount;
+document.getElementById("s-total").textContent = MENTORS.length + " mentors";
+document.getElementById("s-regions").textContent = [...new Set(MENTORS.map(m=>m.country))].length + " countries";
+
+// ── THREE.JS ──────────────────────────────────────────────────────────────────
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 1000);
+camera.position.z = 2.15;
+let targetZ = camera.position.z;
+
+// Slight initial tilt so Asia/India faces forward (matches reference image)
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x000000, 1);
+document.body.appendChild(renderer.domElement);
+
+// ── STARS (two layers: sharp small + soft large) ──────────────────────────────
+function makeStars(count, minR, maxR, size, opacity) {
+  const geo = new THREE.BufferGeometry();
+  const pos = [];
+  for (let i=0;i<count;i++){
+    const th=Math.random()*Math.PI*2, ph=Math.acos(2*Math.random()-1);
+    const r=minR+Math.random()*(maxR-minR);
+    pos.push(r*Math.sin(ph)*Math.cos(th), r*Math.sin(ph)*Math.sin(th), r*Math.cos(ph));
+  }
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos,3));
+  const mat = new THREE.PointsMaterial({color:0xffffff,size,transparent:true,opacity});
+  const pts = new THREE.Points(geo, mat);
+  scene.add(pts);
+  return mat;
+}
+const starMat  = makeStars(2500, 55, 90, 0.07, 0.80);
+const starMat2 = makeStars(400,  52, 88, 0.16, 0.40);
+
+// ── GLOBE ─────────────────────────────────────────────────────────────────────
+const GLOBE_R = 1;
+const loader = new THREE.TextureLoader();
+
+// Earth surface with atmosphere baked in, specular map for ocean shine
+const earthTex  = loader.load("https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/textures/planets/earth_atmos_2048.jpg");
+const bumpTex   = loader.load("https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/textures/planets/earth_normal_2048.jpg");
+const specTex   = loader.load("https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/textures/planets/earth_specular_2048.jpg");
+const cloudsTex = loader.load("https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/textures/planets/earth_clouds_2048.png");
+
+const globe = new THREE.Mesh(
+  new THREE.SphereGeometry(GLOBE_R, 80, 80),
+  new THREE.MeshPhongMaterial({
+    map: earthTex,
+    bumpMap: bumpTex,   bumpScale: 0.055,
+    specularMap: specTex,
+    specular: new THREE.Color(0x4488cc),
+    shininess: 28,
+  })
+);
+globe.rotation.y = -1.0; // start facing North America like Google Earth reference
+scene.add(globe);
+
+// Cloud layer — thicker, denser like Google Earth
+const cloudMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(GLOBE_R * 1.008, 80, 80),
+  new THREE.MeshPhongMaterial({
+    map: cloudsTex,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+  })
+);
+scene.add(cloudMesh);
+
+// ── ATMOSPHERE: Google Earth blue haze ──────────────────────────────────────
+// This is the key: a blue additive layer ON the surface that creates
+// the Rayleigh scattering wash visible across the whole lit globe
+const hazeInner = new THREE.Mesh(
+  new THREE.SphereGeometry(GLOBE_R * 1.002, 64, 64),
+  new THREE.MeshBasicMaterial({
+    color: 0x4477cc,
+    transparent: true, opacity: 0.13,
+    side: THREE.FrontSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  })
+);
+scene.add(hazeInner);
+
+// Limb glow shells (BackSide so they appear as a ring around the planet)
+[ [1.04, 0x3366ee, 0.18],
+  [1.09, 0x2255cc, 0.12],
+  [1.17, 0x1133aa, 0.07],
+  [1.28, 0x001166, 0.04] ].forEach(([r, col, op]) => {
+  scene.add(new THREE.Mesh(
+    new THREE.SphereGeometry(GLOBE_R * r, 64, 64),
+    new THREE.MeshPhongMaterial({
+      color: col, transparent: true, opacity: op,
+      side: THREE.BackSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  ));
+});
+
+// ── LIGHTS: Google Earth — near-uniform, very bright ─────────────────────────
+// Strong ambient = almost no shadow → whole globe looks lit
+scene.add(new THREE.AmbientLight(0xaabbdd, 1.4));
+
+// Main directional — from slightly above-front, cool white
+const sun = new THREE.DirectionalLight(0xddeeff, 1.1);
+sun.position.set(0.5, 4, 5);
+scene.add(sun);
+
+// Soft fill from the other side — keeps dark limb visible but pale
+const fill = new THREE.DirectionalLight(0x8899cc, 0.6);
+fill.position.set(-3, -2, -2);
+scene.add(fill);
+
+// ── MENTOR MARKERS: FLAG SPRITES ─────────────────────────────────────────────
+function latLngToVec3(lat, lng, r) {
+  const phi=(90-lat)*Math.PI/180, theta=(lng+180)*Math.PI/180;
+  return new THREE.Vector3(
+    -r*Math.sin(phi)*Math.cos(theta),
+     r*Math.cos(phi),
+     r*Math.sin(phi)*Math.sin(theta));
+}
+function initials(name){ return name.split(" ").slice(0,2).map(w=>w[0]).join(""); }
+
+// Country → flag emoji
+const FLAG_MAP = {
+  "USA":"🇺🇸","Canada":"🇨🇦","Mexico":"🇲🇽","Brazil":"🇧🇷","Argentina":"🇦🇷",
+  "Colombia":"🇨🇴","Peru":"🇵🇪","Chile":"🇨🇱","UK":"🇬🇧","Germany":"🇩🇪",
+  "Netherlands":"🇳🇱","France":"🇫🇷","Sweden":"🇸🇪","Spain":"🇪🇸","Portugal":"🇵🇹",
+  "Ireland":"🇮🇪","Switzerland":"🇨🇭","Poland":"🇵🇱","Italy":"🇮🇹","Denmark":"🇩🇰",
+  "Finland":"🇫🇮","Norway":"🇳🇴","Austria":"🇦🇹","Czech Rep.":"🇨🇿","Hungary":"🇭🇺",
+  "Greece":"🇬🇷","Nigeria":"🇳🇬","Kenya":"🇰🇪","Egypt":"🇪🇬","Ghana":"🇬🇭",
+  "South Africa":"🇿🇦","Rwanda":"🇷🇼","Ethiopia":"🇪🇹","Senegal":"🇸🇳",
+  "UAE":"🇦🇪","Israel":"🇮🇱","Saudi Arabia":"🇸🇦","Turkey":"🇹🇷","Jordan":"🇯🇴",
+  "India":"🇮🇳","Pakistan":"🇵🇰","Bangladesh":"🇧🇩","Sri Lanka":"🇱🇰",
+  "Japan":"🇯🇵","South Korea":"🇰🇷","China":"🇨🇳","Singapore":"🇸🇬",
+  "Malaysia":"🇲🇾","Indonesia":"🇮🇩","Thailand":"🇹🇭","Vietnam":"🇻🇳",
+  "Philippines":"🇵🇭","Taiwan":"🇹🇼","Australia":"🇦🇺","New Zealand":"🇳🇿",
+};
+
+// Cache flag textures per country+type to avoid 1000 canvas creates
+const flagTexCache = {};
+function makeFlagTexture(country, type) {
+  const key = country + "_" + type;
+  if (flagTexCache[key]) return flagTexCache[key];
+
+  const emoji = FLAG_MAP[country] || "🌐";
+  const accentCol = type === "product" ? "#00e5b4" : "#ff3b7a";
+
+  const S = 128; // canvas size
+  const c = document.createElement("canvas");
+  c.width = S; c.height = S;
+  const cx = c.getContext("2d");
+
+  // Pin body (rounded rect background)
+  const pad = 6;
+  const bx = pad, by = pad, bw = S - pad*2, bh = S*0.70;
+  const br = 14;
+  cx.beginPath();
+  cx.moveTo(bx+br, by);
+  cx.lineTo(bx+bw-br, by);
+  cx.quadraticCurveTo(bx+bw, by, bx+bw, by+br);
+  cx.lineTo(bx+bw, by+bh-br);
+  cx.quadraticCurveTo(bx+bw, by+bh, bx+bw-br, by+bh);
+  cx.lineTo(S/2+10, by+bh);
+  cx.lineTo(S/2, S-pad);     // pin tip
+  cx.lineTo(S/2-10, by+bh);
+  cx.lineTo(bx+br, by+bh);
+  cx.quadraticCurveTo(bx, by+bh, bx, by+bh-br);
+  cx.lineTo(bx, by+br);
+  cx.quadraticCurveTo(bx, by, bx+br, by);
+  cx.closePath();
+
+  // Drop shadow
+  cx.shadowColor = "rgba(0,0,0,0.55)";
+  cx.shadowBlur = 10;
+  cx.shadowOffsetY = 4;
+
+  // Fill with slight gradient
+  const grad = cx.createLinearGradient(0, by, 0, by+bh);
+  grad.addColorStop(0, "rgba(18,22,36,0.96)");
+  grad.addColorStop(1, "rgba(8,12,24,0.98)");
+  cx.fillStyle = grad;
+  cx.fill();
+
+  // Accent border
+  cx.shadowColor = "transparent";
+  cx.strokeStyle = accentCol;
+  cx.lineWidth = 3.5;
+  cx.stroke();
+
+  // Flag emoji
+  cx.shadowColor = "transparent";
+  cx.font = "44px serif";
+  cx.textAlign = "center";
+  cx.textBaseline = "middle";
+  cx.fillText(emoji, S/2, by + bh*0.44);
+
+  const tex = new THREE.CanvasTexture(c);
+  flagTexCache[key] = tex;
+  return tex;
+}
+
+// Selected/hover highlight texture
+function makeHighlightTexture(country, type) {
+  const emoji = FLAG_MAP[country] || "🌐";
+  const accentCol = type === "product" ? "#00e5b4" : "#ff3b7a";
+  const S = 128;
+  const c = document.createElement("canvas");
+  c.width = S; c.height = S;
+  const cx = c.getContext("2d");
+
+  const pad = 4, bx = pad, by = pad, bw = S-pad*2, bh = S*0.70, br = 14;
+  cx.beginPath();
+  cx.moveTo(bx+br, by);
+  cx.lineTo(bx+bw-br, by);
+  cx.quadraticCurveTo(bx+bw, by, bx+bw, by+br);
+  cx.lineTo(bx+bw, by+bh-br);
+  cx.quadraticCurveTo(bx+bw, by+bh, bx+bw-br, by+bh);
+  cx.lineTo(S/2+10, by+bh);
+  cx.lineTo(S/2, S-pad);
+  cx.lineTo(S/2-10, by+bh);
+  cx.lineTo(bx+br, by+bh);
+  cx.quadraticCurveTo(bx, by+bh, bx, by+bh-br);
+  cx.lineTo(bx, by+br);
+  cx.quadraticCurveTo(bx, by, bx+br, by);
+  cx.closePath();
+
+  cx.shadowColor = accentCol;
+  cx.shadowBlur = 18;
+  cx.shadowOffsetY = 2;
+  cx.fillStyle = "rgba(12,20,40,0.98)";
+  cx.fill();
+  cx.shadowColor = "transparent";
+  cx.strokeStyle = accentCol;
+  cx.lineWidth = 4.5;
+  cx.stroke();
+
+  cx.font = "44px serif";
+  cx.textAlign = "center";
+  cx.textBaseline = "middle";
+  cx.fillText(emoji, S/2, by + bh*0.44);
+
+  return new THREE.CanvasTexture(c);
+}
+
+const dotMeshes = [];
+
+MENTORS.forEach((m, i) => {
+  const pos = latLngToVec3(m.lat, m.lng, GLOBE_R * 1.018);
+
+  // Flag sprite — always faces camera (billboard)
+  const normalTex    = makeFlagTexture(m.country, m.type);
+  const highlightTex = makeHighlightTexture(m.country, m.type);
+
+  const spriteMat = new THREE.SpriteMaterial({
+    map: normalTex, transparent: true,
+    depthWrite: false, sizeAttenuation: true,
+  });
+  const sprite = new THREE.Sprite(spriteMat);
+  sprite.position.copy(pos);
+  sprite.scale.setScalar(0.072);
+  globe.add(sprite);
+
+  // Invisible picker for raycasting
+  const picker = new THREE.Mesh(
+    new THREE.SphereGeometry(0.055, 8, 8),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  picker.position.copy(pos);
+  picker.userData = { mentor:m, sprite, spriteMat, normalTex, highlightTex, idx:i };
+  globe.add(picker);
+  dotMeshes.push(picker);
+});
+
+// ── UI REFS ───────────────────────────────────────────────────────────────────
+const tooltip = document.getElementById("tooltip");
+const detail  = document.getElementById("detail");
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+let hoveredPicker = null;
+let selectedPicker = null;
+
+// ── TOOLTIP ───────────────────────────────────────────────────────────────────
+function showTooltip(m, cx, cy) {
+  document.getElementById("tt-name").textContent = m.name;
+  document.getElementById("tt-role").textContent = m.role + " · " + m.company;
+  document.getElementById("tt-bar").style.background = m.type==="product" ? "#00e5b4" : "#ff3b7a";
+  tooltip.style.left = cx + "px";
+  tooltip.style.top  = cy + "px";
+  tooltip.classList.add("show");
+}
+function hideTooltip(){ tooltip.classList.remove("show"); }
+
+// ── DETAIL PANEL ──────────────────────────────────────────────────────────────
+function openDetail(m) {
+  const ip = m.type==="product";
+  const acA = ip ? "#00e5b4" : "#ff3b7a";
+  const acB = ip ? "#00b4d8" : "#c026d3";
+
+  document.getElementById("d-avatar-wrap").style.background =
+    "linear-gradient(135deg," + acA + "," + acB + ")";
+  const av = document.getElementById("d-avatar");
+  av.textContent = initials(m.name);
+  av.style.background = ip ? "rgba(0,10,20,0.95)" : "rgba(20,0,15,0.95)";
+  av.style.color = acA;
+
+  const badge = document.getElementById("d-badge");
+  badge.textContent = ip ? "Product" : "Design";
+  badge.className = "type-badge " + m.type;
+
+  document.getElementById("d-name").textContent = m.name;
+  document.getElementById("d-role").textContent = m.role;
+  document.getElementById("d-loc").textContent  = m.city + ", " + m.country;
+  document.getElementById("d-co").textContent   = m.company;
+  document.getElementById("d-sess").textContent = m.sessions + " sessions";
+  document.getElementById("d-rat").textContent  = "★ " + m.rating;
+  document.getElementById("d-bio").textContent  = m.bio;
+  document.getElementById("d-tags").innerHTML   = m.tags.map(t=>`<span class="tag">${t}</span>`).join("");
+
+  const btn = document.getElementById("d-book");
+  btn.className = "book-btn " + m.type;
+
+  detail.classList.add("open");
+}
+function closeDetail() {
+  detail.classList.remove("open");
+  if (selectedPicker) {
+    selectedPicker.userData.spriteMat.map = selectedPicker.userData.normalTex;
+    selectedPicker.userData.spriteMat.needsUpdate = true;
+    selectedPicker.userData.sprite.scale.setScalar(0.072);
+    selectedPicker = null;
+  }
+  rotationPaused = false;
+}
+
+// ── MOUSE MOVE: hover ─────────────────────────────────────────────────────────
+window.addEventListener("mousemove", e => {
+  if (isDragging) return;
+  mouse.x = (e.clientX/innerWidth)*2-1;
+  mouse.y = -(e.clientY/innerHeight)*2+1;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(dotMeshes);
+
+  if (hits.length) {
+    const p = hits[0].object;
+    if (hoveredPicker !== p) {
+      if (hoveredPicker && hoveredPicker !== selectedPicker) {
+        hoveredPicker.userData.spriteMat.map = hoveredPicker.userData.normalTex;
+        hoveredPicker.userData.spriteMat.needsUpdate = true;
+        hoveredPicker.userData.sprite.scale.setScalar(0.072);
+      }
+      hoveredPicker = p;
+      if (p !== selectedPicker) {
+        p.userData.spriteMat.map = p.userData.highlightTex;
+        p.userData.spriteMat.needsUpdate = true;
+        p.userData.sprite.scale.setScalar(0.092);
+      }
+    }
+    document.body.classList.add("hovering");
+    showTooltip(p.userData.mentor, e.clientX, e.clientY);
+  } else {
+    if (hoveredPicker && hoveredPicker !== selectedPicker) {
+      hoveredPicker.userData.spriteMat.map = hoveredPicker.userData.normalTex;
+      hoveredPicker.userData.spriteMat.needsUpdate = true;
+      hoveredPicker.userData.sprite.scale.setScalar(0.072);
+    }
+    hoveredPicker = null;
+    document.body.classList.remove("hovering");
+    hideTooltip();
+  }
+});
+
+// ── CLICK: open detail + pause rotation ──────────────────────────────────────
+let rotationPaused = false;
+
+renderer.domElement.addEventListener("click", e => {
+  if (dragMoved) return;
+  mouse.x = (e.clientX/innerWidth)*2-1;
+  mouse.y = -(e.clientY/innerHeight)*2+1;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(dotMeshes);
+
+  if (hits.length) {
+    const p = hits[0].object;
+    // Deselect old
+    if (selectedPicker && selectedPicker !== p) {
+      selectedPicker.userData.spriteMat.map = selectedPicker.userData.normalTex;
+      selectedPicker.userData.spriteMat.needsUpdate = true;
+      selectedPicker.userData.sprite.scale.setScalar(0.072);
+    }
+    selectedPicker = p;
+    // Highlight selected
+    p.userData.spriteMat.map = p.userData.highlightTex;
+    p.userData.spriteMat.needsUpdate = true;
+    p.userData.sprite.scale.setScalar(0.10);
+    openDetail(p.userData.mentor);
+    // Pause rotation — stays paused until user drags
+    autoRotate = false;
+    rotationPaused = true;
+    velX = 0; velY = 0;
+  } else {
+    // Deselect
+    if (selectedPicker) {
+      selectedPicker.userData.spriteMat.map = selectedPicker.userData.normalTex;
+      selectedPicker.userData.spriteMat.needsUpdate = true;
+      selectedPicker.userData.sprite.scale.setScalar(0.072);
+      selectedPicker = null;
+    }
+    rotationPaused = false;
+    closeDetail();
+  }
+});
+
+// ── DRAG TO ROTATE ────────────────────────────────────────────────────────────
+let isDragging = false, prevMouse = {x:0,y:0};
+let autoRotate = true, velX = 0, velY = 0, dragMoved = false;
+
+renderer.domElement.addEventListener("mousedown", e => {
+  isDragging = true; autoRotate = false; dragMoved = false;
+  rotationPaused = false;
+  prevMouse = {x:e.clientX, y:e.clientY};
+});
+window.addEventListener("mousemove", e => {
+  if (!isDragging) return;
+  const dx = e.clientX - prevMouse.x;
+  const dy = e.clientY - prevMouse.y;
+  if (Math.abs(dx)+Math.abs(dy) > 3) dragMoved = true;
+  globe.rotation.y += dx*0.006;
+  globe.rotation.x = Math.max(-Math.PI/2.2, Math.min(Math.PI/2.2, globe.rotation.x+dy*0.006));
+  velX = dx*0.004; velY = dy*0.004;
+  prevMouse = {x:e.clientX, y:e.clientY};
+});
+window.addEventListener("mouseup", ()=>{ isDragging=false; });
+
+renderer.domElement.addEventListener("touchstart", e => {
+  isDragging=true; autoRotate=false; dragMoved=false;
+  prevMouse={x:e.touches[0].clientX, y:e.touches[0].clientY};
+},{passive:true});
+window.addEventListener("touchmove", e => {
+  if(!isDragging) return;
+  const dx=e.touches[0].clientX-prevMouse.x, dy=e.touches[0].clientY-prevMouse.y;
+  if(Math.abs(dx)+Math.abs(dy)>3) dragMoved=true;
+  globe.rotation.y+=dx*0.006;
+  globe.rotation.x=Math.max(-Math.PI/2.2,Math.min(Math.PI/2.2,globe.rotation.x+dy*0.006));
+  velX=dx*0.004; velY=dy*0.004;
+  prevMouse={x:e.touches[0].clientX,y:e.touches[0].clientY};
+},{passive:true});
+window.addEventListener("touchend",()=>{ isDragging=false; });
+
+// ── ZOOM: scroll wheel ────────────────────────────────────────────────────────
+const ZOOM_MIN = 1.3, ZOOM_MAX = 4.0;
+
+renderer.domElement.addEventListener("wheel", e => {
+  e.preventDefault();
+  targetZ += e.deltaY * 0.004;
+  targetZ = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, targetZ));
+}, { passive: false });
+
+// ── ZOOM: pinch gesture ───────────────────────────────────────────────────────
+let pinchDist0 = null;
+let cameraZ0   = null;
+renderer.domElement.addEventListener("touchstart", e => {
+  if (e.touches.length === 2) {
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    pinchDist0 = Math.sqrt(dx*dx + dy*dy);
+    cameraZ0   = camera.position.z;
+    isDragging = false; // cancel rotation during pinch
+  }
+}, { passive: true });
+renderer.domElement.addEventListener("touchmove", e => {
+  if (e.touches.length === 2 && pinchDist0 !== null) {
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const scale = pinchDist0 / dist;
+    targetZ = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cameraZ0 * scale));
+  }
+}, { passive: true });
+renderer.domElement.addEventListener("touchend", e => {
+  if (e.touches.length < 2) pinchDist0 = null;
+}, { passive: true });
+
+// Resize
+window.addEventListener("resize",()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+
+// ── ANIMATE ───────────────────────────────────────────────────────────────────
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  if (autoRotate && !rotationPaused) {
+    globe.rotation.y += 0.0016;
+  } else if (!isDragging && !rotationPaused) {
+    globe.rotation.y += velX;
+    globe.rotation.x = Math.max(-Math.PI/2.2,Math.min(Math.PI/2.2,globe.rotation.x+velY));
+    velX*=0.93; velY*=0.93;
+    if(Math.abs(velX)<0.0001&&Math.abs(velY)<0.0001) autoRotate=true;
+  }
+
+  // Smooth zoom
+  camera.position.z += (targetZ - camera.position.z) * 0.10;
+  camera.position.z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, camera.position.z));
+
+  // Clouds drift slightly faster than globe
+  cloudMesh.rotation.y = globe.rotation.y + t * 0.0004;
+  cloudMesh.rotation.x = globe.rotation.x;
+
+  starMat.opacity  = 0.68 + Math.sin(t*0.22)*0.06;
+  starMat2.opacity = 0.32 + Math.sin(t*0.18+1)*0.05;
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
